@@ -10,17 +10,52 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import threading
 import traceback
 from typing import Any
 
 from tinyasr import Commit, Language, Model, Partial, StreamLimitError
+from tinyasr import _models as _tinyasr_models
 
 MAX_CHUNK_BYTES = 32000  # 1 second of 16 kHz mono Int16 LE PCM
 
+_emit_lock = threading.Lock()
+
 
 def emit(payload: dict[str, Any]) -> None:
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    line = json.dumps(payload, ensure_ascii=False) + "\n"
+    with _emit_lock:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+
+
+def _model_cache_path(model_id: str) -> Any:
+    meta = _tinyasr_models.ASSETS.get(model_id)
+    if not meta:
+        return None
+    sha = meta.get("sha256")
+    if not sha:
+        return None
+    return _tinyasr_models.user_cache_path("tinyasr") / f"{sha}.gz"
+
+
+def list_available_models(active_model: str | None) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for model_id in sorted(_tinyasr_models.MODEL_IDS):
+        meta = _tinyasr_models.ASSETS.get(model_id, {})
+        cache_file = _model_cache_path(model_id)
+        downloaded = bool(cache_file and cache_file.exists())
+        size_bytes = int(meta.get("size", 0))
+        items.append(
+            {
+                "id": model_id,
+                "format": str(meta.get("format", "")),
+                "size_mb": round(size_bytes / (1024 * 1024), 1) if size_bytes else 0.0,
+                "downloaded": downloaded,
+                "active": model_id == active_model,
+            }
+        )
+    return items
 
 
 def join_words(words: Any) -> str:
@@ -192,6 +227,38 @@ class Helper:
         if not silent:
             emit({"type": "cancelled"})
 
+    def download_model(self, model_id: str) -> None:
+        if model_id not in _tinyasr_models.ASSETS:
+            emit({"type": "download_error", "model": model_id, "message": f"Unknown model: {model_id}"})
+            return
+
+        def _worker() -> None:
+            emit({"type": "download_started", "model": model_id})
+            try:
+                _tinyasr_models.load(model_id)
+                _tinyasr_models.load("silero_vad")
+                emit({"type": "download_done", "model": model_id, "downloaded": True})
+                emit(
+                    {
+                        "type": "models",
+                        "active": self.model_id,
+                        "models": list_available_models(self.model_id),
+                    }
+                )
+            except Exception as exc:
+                emit({"type": "download_error", "model": model_id, "message": str(exc)})
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def emit_models(self) -> None:
+        emit(
+            {
+                "type": "models",
+                "active": self.model_id,
+                "models": list_available_models(self.model_id),
+            }
+        )
+
     def run(self) -> None:
         for line in sys.stdin:
             line = line.strip()
@@ -205,7 +272,14 @@ class Helper:
 
             cmd = msg.get("cmd")
             if cmd == "load":
-                self.load_model(str(msg.get("model", "fa")), bool(msg.get("offline", False)))
+                self.load_model(str(msg.get("model", "en-fa")), bool(msg.get("offline", False)))
+                self.emit_models()
+            elif cmd == "list_models":
+                self.emit_models()
+            elif cmd == "download":
+                target = str(msg.get("model", "")).strip()
+                if target:
+                    self.download_model(target)
             elif cmd == "start":
                 lang = msg.get("language")
                 self.start_stream(str(lang) if lang is not None else None)
