@@ -27,6 +27,7 @@ SWIFT_FILES=(
   "$ROOT_DIR/macos-app/Sources/AudioRecorder.swift"
   "$ROOT_DIR/macos-app/Sources/TinyASRClient.swift"
   "$ROOT_DIR/macos-app/Sources/OverlayWindowController.swift"
+  "$ROOT_DIR/macos-app/Sources/MenuBarBlobIcon.swift"
   "$ROOT_DIR/macos-app/Sources/AppState.swift"
   "$ROOT_DIR/macos-app/Sources/MenuBarView.swift"
   "$ROOT_DIR/macos-app/Sources/TASRApp.swift"

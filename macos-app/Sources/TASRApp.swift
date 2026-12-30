@@ -27,8 +27,7 @@ struct TASRApp: App {
                     appState.bootstrapIfNeeded()
                 }
         } label: {
-            Image(systemName: appState.state.isRecording ? "waveform.circle.fill" : "mic.fill")
-                .symbolRenderingMode(.hierarchical)
+            Image(nsImage: appState.state.isRecording ? MenuBarBlobIcon.recording : MenuBarBlobIcon.idle)
         }
         .menuBarExtraStyle(.window)
     }
