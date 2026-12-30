@@ -132,8 +132,12 @@ final class TinyASRClient {
         send(["cmd": "download", "model": modelId])
     }
 
-    func startStream(language: String) {
-        send(["cmd": "start", "language": language])
+    func startStream(language: String, translateTo: String? = nil) {
+        var payload: [String: Any] = ["cmd": "start", "language": language]
+        if let translateTo, !translateTo.isEmpty {
+            payload["translate_to"] = translateTo
+        }
+        send(payload)
     }
 
     func sendAudio(_ pcmData: Data) {

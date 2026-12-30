@@ -171,6 +171,77 @@ struct MenuBarView: View {
 
             cardDivider
 
+            // Live Translate row (target language + Alt shortcut)
+            HStack(spacing: 9) {
+                rowIcon("character.bubble", color: .purple)
+                Text("Translate")
+                    .font(.system(size: 12, weight: .medium))
+                Spacer()
+                Menu {
+                    ForEach(TargetLanguageOption.allCases) { target in
+                        Button {
+                            state.translateTarget = target
+                        } label: {
+                            HStack {
+                                Text(target.displayName)
+                                if target == state.translateTarget {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(state.translateTarget.shortCode)
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary.opacity(0.85))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(.primary.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
+                Menu {
+                    ForEach(TranslateShortcutOption.allCases) { option in
+                        Button {
+                            state.selectedTranslateShortcut = option
+                        } label: {
+                            HStack {
+                                Text(option.label)
+                                if option == state.selectedTranslateShortcut {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(state.selectedTranslateShortcut.label)
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.primary.opacity(0.85))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(.primary.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+
+            cardDivider
+
             // Languages row
             Button {
                 withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {

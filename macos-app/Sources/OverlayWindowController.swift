@@ -85,7 +85,8 @@ private struct OverlayHUDView: View {
             // Floating scalloped orb whose glow pulses with sound volume
             ScallopedOrbView(
                 level: state.state.isRecording ? state.audioLevel : 0,
-                state: state.state
+                state: state.state,
+                isTranslating: state.isTranslatingMode
             )
 
             // Native SwiftUI Liquid Glass pill below the orb
@@ -104,20 +105,48 @@ private struct OverlayHUDView: View {
             if showTranscript {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: state.isLiveTextRTL ? .trailing : .leading, spacing: 0) {
-                            Text("\(Text(state.liveCommitted).foregroundColor(.primary))\(Text(state.liveCommitted.isEmpty || state.livePartial.isEmpty ? "" : " "))\(Text(state.livePartial).foregroundColor(.primary.opacity(0.5)))")
-                            .font(.system(size: 14.5, weight: .medium))
-                            .lineSpacing(3)
-                            .multilineTextAlignment(state.isLiveTextRTL ? .trailing : .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: state.isLiveTextRTL ? .trailing : .leading)
-                            .environment(\.layoutDirection, state.isLiveTextRTL ? .rightToLeft : .leftToRight)
+                        if state.isTranslatingMode {
+                            let targetRTL = state.translateTarget.isRTL
+                            VStack(alignment: targetRTL ? .trailing : .leading, spacing: 3) {
+                                // Subtle live source caption
+                                Text("\(state.liveCommitted)\(state.liveCommitted.isEmpty || state.livePartial.isEmpty ? "" : " ")\(state.livePartial)")
+                                    .font(.system(size: 11.5, weight: .regular))
+                                    .foregroundColor(.primary.opacity(0.48))
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: state.isLiveTextRTL ? .trailing : .leading)
+                                    .environment(\.layoutDirection, state.isLiveTextRTL ? .rightToLeft : .leftToRight)
 
-                            Color.clear
-                                .frame(height: 1)
-                                .id("bottom")
+                                // Prominent live translated caption
+                                Text(state.liveTranslation.isEmpty ? "Translating to \(state.translateTarget.shortCode)…" : state.liveTranslation)
+                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .foregroundColor(state.liveTranslation.isEmpty ? .primary.opacity(0.55) : .primary)
+                                    .lineSpacing(3)
+                                    .multilineTextAlignment(targetRTL ? .trailing : .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: targetRTL ? .trailing : .leading)
+                                    .environment(\.layoutDirection, targetRTL ? .rightToLeft : .leftToRight)
+
+                                Color.clear
+                                    .frame(height: 1)
+                                    .id("bottom")
+                            }
+                            .padding(.vertical, 2)
+                        } else {
+                            VStack(alignment: state.isLiveTextRTL ? .trailing : .leading, spacing: 0) {
+                                Text("\(Text(state.liveCommitted).foregroundColor(.primary))\(Text(state.liveCommitted.isEmpty || state.livePartial.isEmpty ? "" : " "))\(Text(state.livePartial).foregroundColor(.primary.opacity(0.5)))")
+                                .font(.system(size: 14.5, weight: .medium))
+                                .lineSpacing(3)
+                                .multilineTextAlignment(state.isLiveTextRTL ? .trailing : .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: state.isLiveTextRTL ? .trailing : .leading)
+                                .environment(\.layoutDirection, state.isLiveTextRTL ? .rightToLeft : .leftToRight)
+
+                                Color.clear
+                                    .frame(height: 1)
+                                    .id("bottom")
+                            }
+                            .padding(.vertical, 2)
                         }
-                        .padding(.vertical, 2)
                     }
                     .frame(maxWidth: 380, maxHeight: 96)
                     .onChange(of: combinedLength) {
@@ -126,6 +155,11 @@ private struct OverlayHUDView: View {
                         }
                     }
                     .onChange(of: state.livePartial) {
+                        withAnimation(.easeOut(duration: 0.12)) {
+                            proxy.scrollTo("bottom", anchor: .bottom)
+                        }
+                    }
+                    .onChange(of: state.liveTranslation) {
                         withAnimation(.easeOut(duration: 0.12)) {
                             proxy.scrollTo("bottom", anchor: .bottom)
                         }
@@ -175,7 +209,8 @@ private struct OverlayHUDView: View {
 
     private var pillLabel: String {
         switch state.state {
-        case .recording: return "Listening"
+        case .recording:
+            return state.isTranslatingMode ? "Listening → \(state.translateTarget.shortCode)" : "Listening"
         case .finishing: return "Finishing…"
         case .done(let msg): return msg
         case .loading: return "Loading…"
@@ -189,6 +224,7 @@ private struct OverlayHUDView: View {
 private struct ScallopedOrbView: View {
     let level: Float
     let state: DictationState
+    var isTranslating: Bool = false
 
     @State private var spinAngle: Double = 0
 
@@ -215,6 +251,9 @@ private struct ScallopedOrbView: View {
         case .error:
             return [Color(red: 1.0, green: 0.78, blue: 0.2), Color(red: 0.9, green: 0.48, blue: 0.1)]
         default:
+            if isTranslating && state.isRecording {
+                return [Color(red: 0.42, green: 0.58, blue: 1.0), Color(red: 0.54, green: 0.26, blue: 0.96)]
+            }
             return [Color(red: 0.0, green: 0.76, blue: 0.92), Color(red: 0.0, green: 0.42, blue: 0.95)]
         }
     }

@@ -18,6 +18,17 @@ final class AppState: ObservableObject {
             HotKeyManager.shared.register(shortcut: selectedShortcut)
         }
     }
+    @Published var selectedTranslateShortcut: TranslateShortcutOption {
+        didSet {
+            UserDefaults.standard.set(selectedTranslateShortcut.rawValue, forKey: "tasr.translateShortcut")
+            HotKeyManager.shared.registerTranslate(shortcut: selectedTranslateShortcut)
+        }
+    }
+    @Published var translateTarget: TargetLanguageOption {
+        didSet {
+            UserDefaults.standard.set(translateTarget.rawValue, forKey: "tasr.translateTarget")
+        }
+    }
     @Published var autoPaste: Bool {
         didSet {
             UserDefaults.standard.set(autoPaste, forKey: "tasr.autoPaste")
@@ -29,8 +40,10 @@ final class AppState: ObservableObject {
     @Published var downloadError: String? = nil
 
     @Published var detectedLanguage: String? = nil
+    @Published var isTranslatingMode: Bool = false
     @Published var liveCommitted: String = ""
     @Published var livePartial: String = ""
+    @Published var liveTranslation: String = ""
     @Published var audioLevel: Float = 0
     @Published var history: [TranscriptItem] = []
     @Published var hasAccessibilityPermission: Bool = false
@@ -46,10 +59,16 @@ final class AppState: ObservableObject {
         let savedModel = UserDefaults.standard.string(forKey: "tasr.model") ?? "en-fa"
         let savedShortcut = UserDefaults.standard.string(forKey: "tasr.shortcut")
             .flatMap(ShortcutOption.init(rawValue:)) ?? .optionSpace
+        let savedTranslateShortcut = UserDefaults.standard.string(forKey: "tasr.translateShortcut")
+            .flatMap(TranslateShortcutOption.init(rawValue:)) ?? .optionT
+        let savedTarget = UserDefaults.standard.string(forKey: "tasr.translateTarget")
+            .flatMap(TargetLanguageOption.init(rawValue:)) ?? .en
         let savedAutoPaste = UserDefaults.standard.object(forKey: "tasr.autoPaste") as? Bool ?? true
 
         self.selectedModelId = savedModel
         self.selectedShortcut = savedShortcut
+        self.selectedTranslateShortcut = savedTranslateShortcut
+        self.translateTarget = savedTarget
         self.autoPaste = savedAutoPaste
         self.history = Self.loadHistory()
         self.hasAccessibilityPermission = AXIsProcessTrusted()
@@ -108,10 +127,14 @@ final class AppState: ObservableObject {
         HotKeyManager.shared.onMainHotKey = { [weak self] in
             self?.toggleDictation()
         }
+        HotKeyManager.shared.onTranslateHotKey = { [weak self] in
+            self?.toggleTranslateDictation()
+        }
         HotKeyManager.shared.onEscapeHotKey = { [weak self] in
             self?.cancelDictation()
         }
         HotKeyManager.shared.register(shortcut: selectedShortcut)
+        HotKeyManager.shared.registerTranslate(shortcut: selectedTranslateShortcut)
 
         startBackend()
     }
@@ -120,6 +143,7 @@ final class AppState: ObservableObject {
         recorder.stop()
         HotKeyManager.shared.unregisterEscape()
         HotKeyManager.shared.unregisterMain()
+        HotKeyManager.shared.unregisterTranslate()
         client.stop()
     }
 
@@ -161,7 +185,7 @@ final class AppState: ObservableObject {
         case .recording:
             stopDictation()
         case .idle, .done, .error:
-            startDictation()
+            startDictation(translateTo: nil)
         case .loading, .initializing:
             overlay?.show()
             scheduleHide(after: 1.8)
@@ -170,7 +194,21 @@ final class AppState: ObservableObject {
         }
     }
 
-    func startDictation() {
+    func toggleTranslateDictation() {
+        switch state {
+        case .recording:
+            stopDictation()
+        case .idle, .done, .error:
+            startDictation(translateTo: translateTarget.rawValue)
+        case .loading, .initializing:
+            overlay?.show()
+            scheduleHide(after: 1.8)
+        case .finishing:
+            break
+        }
+    }
+
+    func startDictation(translateTo: String? = nil) {
         hideWorkItem?.cancel()
         checkMicrophonePermission { [weak self] granted in
             guard let self else { return }
@@ -182,10 +220,12 @@ final class AppState: ObservableObject {
             }
 
             self.detectedLanguage = nil
+            self.isTranslatingMode = translateTo != nil
             self.liveCommitted = ""
             self.livePartial = ""
+            self.liveTranslation = ""
             self.audioLevel = 0
-            self.client.startStream(language: "auto")
+            self.client.startStream(language: "auto", translateTo: translateTo)
 
             do {
                 try self.recorder.start()
@@ -194,6 +234,7 @@ final class AppState: ObservableObject {
                 self.overlay?.show()
             } catch {
                 self.client.cancelStream()
+                self.isTranslatingMode = false
                 self.state = .error("Mic error: \(error.localizedDescription)")
                 self.overlay?.show()
                 self.scheduleHide(after: 3.0)
@@ -216,6 +257,8 @@ final class AppState: ObservableObject {
         client.cancelStream()
         liveCommitted = ""
         livePartial = ""
+        liveTranslation = ""
+        isTranslatingMode = false
         detectedLanguage = nil
         audioLevel = 0
         state = .idle
@@ -327,11 +370,28 @@ final class AppState: ObservableObject {
                 liveCommitted = committed
             }
             livePartial = ""
+        case "translation":
+            if isTranslatingMode, let text = event.text {
+                liveTranslation = text
+            }
+        case "translation_error":
+            if let msg = event.message {
+                NSLog("TASR translation error: \(msg)")
+            }
         case "done":
-            let text = (event.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            liveCommitted = text
+            let sourceText = (event.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let translatedText = (event.translated ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let wasTranslating = isTranslatingMode
+            let targetCode = event.target ?? translateTarget.rawValue
+            liveCommitted = sourceText
             livePartial = ""
-            finishWithTranscript(text)
+            if wasTranslating && !translatedText.isEmpty {
+                liveTranslation = translatedText
+                finishWithTranscript(translatedText, tagOverride: "→\(targetCode.uppercased())")
+            } else {
+                finishWithTranscript(sourceText, tagOverride: nil)
+            }
+            isTranslatingMode = false
         case "cancelled":
             state = .idle
         case "limit":
@@ -350,14 +410,14 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func finishWithTranscript(_ text: String) {
+    private func finishWithTranscript(_ text: String, tagOverride: String? = nil) {
         guard !text.isEmpty else {
             state = .done("No speech detected")
             scheduleHide(after: 1.2)
             return
         }
 
-        let langTag = detectedLanguage ?? (Self.containsRTLScript(text) ? "fa" : selectedModelId)
+        let langTag = tagOverride ?? detectedLanguage ?? (Self.containsRTLScript(text) ? "fa" : selectedModelId)
         copyToClipboard(text)
         history.insert(TranscriptItem(text: text, model: langTag), at: 0)
         if history.count > 12 {

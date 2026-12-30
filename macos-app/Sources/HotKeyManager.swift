@@ -6,13 +6,16 @@ final class HotKeyManager {
 
     private var mainHotKeyRef: EventHotKeyRef?
     private var escapeHotKeyRef: EventHotKeyRef?
+    private var translateHotKeyRef: EventHotKeyRef?
     private var eventHandlerRef: EventHandlerRef?
 
     var onMainHotKey: (() -> Void)?
     var onEscapeHotKey: (() -> Void)?
+    var onTranslateHotKey: (() -> Void)?
 
-    private let mainID = EventHotKeyID(signature: OSType(0x54415352), id: 1)    // 'TASR' #1
-    private let escapeID = EventHotKeyID(signature: OSType(0x54415352), id: 2)  // 'TASR' #2
+    private let mainID = EventHotKeyID(signature: OSType(0x54415352), id: 1)       // 'TASR' #1
+    private let escapeID = EventHotKeyID(signature: OSType(0x54415352), id: 2)     // 'TASR' #2
+    private let translateID = EventHotKeyID(signature: OSType(0x54415352), id: 3)  // 'TASR' #3
 
     private init() {
         installHandler()
@@ -21,6 +24,7 @@ final class HotKeyManager {
     deinit {
         unregisterMain()
         unregisterEscape()
+        unregisterTranslate()
         if let handler = eventHandlerRef {
             RemoveEventHandler(handler)
         }
@@ -49,10 +53,15 @@ final class HotKeyManager {
                 guard err == noErr else { return err }
 
                 DispatchQueue.main.async {
-                    if hotKeyID.id == 1 {
+                    switch hotKeyID.id {
+                    case 1:
                         HotKeyManager.shared.onMainHotKey?()
-                    } else if hotKeyID.id == 2 {
+                    case 2:
                         HotKeyManager.shared.onEscapeHotKey?()
+                    case 3:
+                        HotKeyManager.shared.onTranslateHotKey?()
+                    default:
+                        break
                     }
                 }
                 return noErr
@@ -86,10 +95,35 @@ final class HotKeyManager {
         }
     }
 
+    func registerTranslate(shortcut: TranslateShortcutOption) {
+        unregisterTranslate()
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            shortcut.keyCode,
+            shortcut.modifiers,
+            translateID,
+            GetApplicationEventTarget(),
+            0,
+            &ref
+        )
+        if status == noErr {
+            translateHotKeyRef = ref
+        } else {
+            NSLog("TASR: Failed to register translate hotkey \(shortcut.label): \(status)")
+        }
+    }
+
     func unregisterMain() {
         if let ref = mainHotKeyRef {
             UnregisterEventHotKey(ref)
             mainHotKeyRef = nil
+        }
+    }
+
+    func unregisterTranslate() {
+        if let ref = translateHotKeyRef {
+            UnregisterEventHotKey(ref)
+            translateHotKeyRef = nil
         }
     }
 

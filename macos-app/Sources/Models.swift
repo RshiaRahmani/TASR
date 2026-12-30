@@ -161,6 +161,68 @@ enum ShortcutOption: String, CaseIterable, Identifiable {
     }
 }
 
+enum TranslateShortcutOption: String, CaseIterable, Identifiable {
+    case optionT = "option_t"
+    case optionR = "option_r"
+    case optionG = "option_g"
+    case optionReturn = "option_return"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .optionT: return "⌥ T"
+        case .optionR: return "⌥ R"
+        case .optionG: return "⌥ G"
+        case .optionReturn: return "⌥ ↩"
+        }
+    }
+
+    var keyCode: UInt32 {
+        switch self {
+        case .optionT: return UInt32(kVK_ANSI_T)
+        case .optionR: return UInt32(kVK_ANSI_R)
+        case .optionG: return UInt32(kVK_ANSI_G)
+        case .optionReturn: return UInt32(kVK_Return)
+        }
+    }
+
+    var modifiers: UInt32 {
+        UInt32(optionKey)
+    }
+}
+
+enum TargetLanguageOption: String, CaseIterable, Identifiable {
+    case en, fa, de, fr, es, ar, tr, ru, it, pt, nl, zh, ja, ko
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .en: return "English"
+        case .fa: return "Persian"
+        case .de: return "German"
+        case .fr: return "French"
+        case .es: return "Spanish"
+        case .ar: return "Arabic"
+        case .tr: return "Turkish"
+        case .ru: return "Russian"
+        case .it: return "Italian"
+        case .pt: return "Portuguese"
+        case .nl: return "Dutch"
+        case .zh: return "Chinese"
+        case .ja: return "Japanese"
+        case .ko: return "Korean"
+        }
+    }
+
+    var shortCode: String { rawValue.uppercased() }
+
+    var isRTL: Bool {
+        self == .fa || self == .ar
+    }
+}
+
 enum DictationState: Equatable {
     case initializing
     case loading(String)
@@ -212,4 +274,8 @@ struct HelperEvent: Decodable {
     let active: String?
     let models: [LanguagePack]?
     let downloaded: Bool?
+    let translated: String?
+    let target: String?
+    let source: String?
+    let seq: Int?
 }
