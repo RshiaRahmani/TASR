@@ -124,6 +124,14 @@ final class TinyASRClient {
         send(["cmd": "load", "model": modelId])
     }
 
+    func listModels() {
+        send(["cmd": "list_models"])
+    }
+
+    func downloadModel(_ modelId: String) {
+        send(["cmd": "download", "model": modelId])
+    }
+
     func startStream(language: String) {
         send(["cmd": "start", "language": language])
     }

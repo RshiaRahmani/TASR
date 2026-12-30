@@ -1,32 +1,124 @@
 import Carbon
 import Foundation
 
-enum ASRModelOption: String, CaseIterable, Identifiable {
-    case fa = "fa"
-    case enFa = "en-fa"
-
-    var id: String { rawValue }
+struct LanguagePack: Identifiable, Decodable, Equatable {
+    let id: String
+    let format: String
+    let size_mb: Double
+    var downloaded: Bool
+    var active: Bool
 
     var displayName: String {
-        switch self {
-        case .fa: return "فارسی (fa)"
-        case .enFa: return "فارسی + انگلیسی (en-fa)"
+        let names = id.split(separator: "-").map { code -> String in
+            let key = String(code).lowercased()
+            if let mapped = Self.codeNames[key] {
+                return mapped
+            }
+            return Locale(identifier: "en").localizedString(forLanguageCode: key)?.capitalized ?? key.uppercased()
         }
+        return names.joined(separator: " · ")
     }
 
-    var badge: String {
-        switch self {
-        case .fa: return "FA"
-        case .enFa: return "EN+FA"
-        }
+    var sizeText: String {
+        size_mb > 0 ? String(format: "%.0f MB", size_mb) : ""
     }
 
-    var defaultLanguage: String {
-        switch self {
-        case .fa: return "fa"
-        case .enFa: return "auto"
+    func matches(query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty { return true }
+        if displayName.lowercased().contains(q) || id.lowercased().contains(q) {
+            return true
         }
+        let tokens = id.split(separator: "-").map(String.init)
+        for token in tokens {
+            if let aliases = Self.searchAliases[token], aliases.contains(where: { $0.contains(q) || q.contains($0) }) {
+                return true
+            }
+        }
+        return false
     }
+
+    private static let searchAliases: [String: [String]] = [
+        "fa": ["farsi", "persian", "iran", "فارسی"],
+        "en": ["english", "eng", "انگلیسی"],
+        "ar": ["arabic", "arab", "عربی"],
+        "de": ["german", "deutsch", "germany"],
+        "fr": ["french", "francais", "france"],
+        "es": ["spanish", "espanol", "spain"],
+        "it": ["italian", "italiano", "italy"],
+        "pt": ["portuguese", "portugal", "brazil"],
+        "ru": ["russian", "russia"],
+        "uk": ["ukrainian", "ukraine"],
+        "tr": ["turkish", "turk", "turkey", "turkiye"],
+        "zh": ["chinese", "mandarin", "china"],
+        "yue": ["cantonese", "hongkong"],
+        "ja": ["japanese", "japan", "nihongo"],
+        "ko": ["korean", "korea", "hangul"],
+        "nl": ["dutch", "netherlands"],
+        "he": ["hebrew", "ivrit"],
+        "ku": ["kurdish", "kurmanji", "sorani", "کوردی"],
+        "hi": ["hindi", "india"],
+        "ur": ["urdu", "pakistan"],
+        "az": ["azeri", "azerbaijani"],
+    ]
+
+    private static let codeNames: [String: String] = [
+        "en": "English",
+        "fa": "Persian",
+        "ar": "Arabic",
+        "tr": "Turkish",
+        "az": "Azerbaijani",
+        "fr": "French",
+        "de": "German",
+        "es": "Spanish",
+        "it": "Italian",
+        "pt": "Portuguese",
+        "ru": "Russian",
+        "uk": "Ukrainian",
+        "zh": "Chinese",
+        "yue": "Cantonese",
+        "ja": "Japanese",
+        "ko": "Korean",
+        "hi": "Hindi",
+        "ur": "Urdu",
+        "bn": "Bengali",
+        "he": "Hebrew",
+        "ku": "Kurdish",
+        "nl": "Dutch",
+        "sv": "Swedish",
+        "no": "Norwegian",
+        "da": "Danish",
+        "pl": "Polish",
+        "cs": "Czech",
+        "sk": "Slovak",
+        "el": "Greek",
+        "ro": "Romanian",
+        "sq": "Albanian",
+        "vi": "Vietnamese",
+        "th": "Thai",
+        "id": "Indonesian",
+        "ms": "Malay",
+        "am": "Amharic",
+        "be": "Belarusian",
+        "ka": "Georgian",
+        "hy": "Armenian",
+        "kk": "Kazakh",
+        "ky": "Kyrgyz",
+        "uz": "Uzbek",
+        "tg": "Tajik",
+        "tk": "Turkmen",
+        "mn": "Mongolian",
+        "my": "Burmese",
+        "km": "Khmer",
+        "lo": "Lao",
+        "fi": "Finnish",
+        "et": "Estonian",
+        "hu": "Hungarian",
+        "lt": "Lithuanian",
+        "lv": "Latvian",
+        "is": "Icelandic",
+        "af": "Afrikaans",
+    ]
 }
 
 enum ShortcutOption: String, CaseIterable, Identifiable {
@@ -117,4 +209,7 @@ struct HelperEvent: Decodable {
     let committed: String?
     let stage: String?
     let message: String?
+    let active: String?
+    let models: [LanguagePack]?
+    let downloaded: Bool?
 }

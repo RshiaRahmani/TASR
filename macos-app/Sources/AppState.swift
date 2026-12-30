@@ -7,6 +7,11 @@ import Foundation
 @MainActor
 final class AppState: ObservableObject {
     @Published var state: DictationState = .initializing
+    @Published var selectedModelId: String {
+        didSet {
+            UserDefaults.standard.set(selectedModelId, forKey: "tasr.model")
+        }
+    }
     @Published var selectedShortcut: ShortcutOption {
         didSet {
             UserDefaults.standard.set(selectedShortcut.rawValue, forKey: "tasr.shortcut")
@@ -19,6 +24,10 @@ final class AppState: ObservableObject {
         }
     }
 
+    @Published var availableModels: [LanguagePack] = []
+    @Published var downloadingModels: Set<String> = []
+    @Published var downloadError: String? = nil
+
     @Published var detectedLanguage: String? = nil
     @Published var liveCommitted: String = ""
     @Published var livePartial: String = ""
@@ -26,7 +35,6 @@ final class AppState: ObservableObject {
     @Published var history: [TranscriptItem] = []
     @Published var hasAccessibilityPermission: Bool = false
 
-    private let modelId = "en-fa"
     private let client = TinyASRClient()
     private let recorder = AudioRecorder()
     private var overlay: OverlayWindowController?
@@ -35,10 +43,12 @@ final class AppState: ObservableObject {
     private var hasShownLaunchToast = false
 
     init() {
+        let savedModel = UserDefaults.standard.string(forKey: "tasr.model") ?? "en-fa"
         let savedShortcut = UserDefaults.standard.string(forKey: "tasr.shortcut")
             .flatMap(ShortcutOption.init(rawValue:)) ?? .optionSpace
         let savedAutoPaste = UserDefaults.standard.object(forKey: "tasr.autoPaste") as? Bool ?? true
 
+        self.selectedModelId = savedModel
         self.selectedShortcut = savedShortcut
         self.autoPaste = savedAutoPaste
         self.history = Self.loadHistory()
@@ -46,6 +56,17 @@ final class AppState: ObservableObject {
         self.overlay = OverlayWindowController(appState: self)
 
         configureCallbacks()
+    }
+
+    var activeModelDisplayName: String {
+        if let pack = availableModels.first(where: { $0.id == selectedModelId }) {
+            return pack.displayName
+        }
+        return selectedModelId == "en-fa" ? "English · Persian" : selectedModelId.uppercased()
+    }
+
+    var activeModelShortBadge: String {
+        selectedModelId.replacingOccurrences(of: "-", with: " · ").uppercased()
     }
 
     var activeLanguageBadge: String {
@@ -58,14 +79,18 @@ final class AppState: ObservableObject {
     var isLiveTextRTL: Bool {
         let sample = liveCommitted.isEmpty ? livePartial : liveCommitted
         if !sample.isEmpty {
-            return Self.containsPersianOrArabic(sample)
+            return Self.containsRTLScript(sample)
         }
-        return detectedLanguage?.lowercased() == "fa"
+        if let code = detectedLanguage?.lowercased() {
+            return ["fa", "ar", "ur", "he", "ku"].contains(code)
+        }
+        return ["fa", "ar", "he", "ku"].contains(selectedModelId)
     }
 
-    static func containsPersianOrArabic(_ text: String) -> Bool {
+    static func containsRTLScript(_ text: String) -> Bool {
         for scalar in text.unicodeScalars {
-            if (0x0600...0x06FF).contains(scalar.value)
+            if (0x0590...0x05FF).contains(scalar.value)
+                || (0x0600...0x06FF).contains(scalar.value)
                 || (0x0750...0x077F).contains(scalar.value)
                 || (0xFB50...0xFDFF).contains(scalar.value)
                 || (0xFE70...0xFEFF).contains(scalar.value)
@@ -98,6 +123,27 @@ final class AppState: ObservableObject {
         client.stop()
     }
 
+    func refreshModels() {
+        client.listModels()
+    }
+
+    func downloadModel(_ modelId: String) {
+        downloadError = nil
+        downloadingModels.insert(modelId)
+        client.downloadModel(modelId)
+    }
+
+    func selectModel(_ modelId: String) {
+        guard modelId != selectedModelId else { return }
+        if state.isRecording {
+            cancelDictation()
+        }
+        selectedModelId = modelId
+        detectedLanguage = nil
+        state = .loading(modelId)
+        client.loadModel(modelId)
+    }
+
     func refreshAccessibilityStatus() {
         hasAccessibilityPermission = AXIsProcessTrusted()
     }
@@ -116,10 +162,7 @@ final class AppState: ObservableObject {
             stopDictation()
         case .idle, .done, .error:
             startDictation()
-        case .loading:
-            overlay?.show()
-            scheduleHide(after: 1.8)
-        case .initializing:
+        case .loading, .initializing:
             overlay?.show()
             scheduleHide(after: 1.8)
         case .finishing:
@@ -191,9 +234,9 @@ final class AppState: ObservableObject {
     }
 
     private func startBackend() {
-        state = .loading("EN/FA")
+        state = .loading(selectedModelId)
         do {
-            try client.start(initialModel: modelId, threads: 2)
+            try client.start(initialModel: selectedModelId, threads: 2)
         } catch {
             state = .error(error.localizedDescription)
             overlay?.show()
@@ -227,16 +270,47 @@ final class AppState: ObservableObject {
         switch event.type {
         case "status":
             if event.state == "loading" {
-                state = .loading("EN/FA")
+                state = .loading(event.model ?? selectedModelId)
             }
         case "ready":
+            if let model = event.model, !model.isEmpty {
+                selectedModelId = model
+            }
             state = .idle
+            client.listModels()
             if !hasShownLaunchToast {
                 hasShownLaunchToast = true
                 state = .done("Ready · \(selectedShortcut.label)")
                 overlay?.show()
                 scheduleHide(after: 1.8)
             }
+        case "models":
+            if let models = event.models {
+                // Sort: active first, then downloaded, then alphabetical
+                availableModels = models.sorted { a, b in
+                    if a.active != b.active { return a.active }
+                    if a.downloaded != b.downloaded { return a.downloaded }
+                    return a.displayName < b.displayName
+                }
+            }
+        case "download_started":
+            if let model = event.model {
+                downloadingModels.insert(model)
+            }
+        case "download_done":
+            if let model = event.model {
+                downloadingModels.remove(model)
+                if let idx = availableModels.firstIndex(where: { $0.id == model }) {
+                    availableModels[idx].downloaded = true
+                }
+            }
+            downloadError = nil
+            client.listModels()
+        case "download_error":
+            if let model = event.model {
+                downloadingModels.remove(model)
+            }
+            downloadError = event.message ?? "Download failed"
         case "language":
             if let code = event.code, !code.isEmpty {
                 detectedLanguage = code
@@ -283,7 +357,7 @@ final class AppState: ObservableObject {
             return
         }
 
-        let langTag = detectedLanguage ?? (Self.containsPersianOrArabic(text) ? "fa" : "en")
+        let langTag = detectedLanguage ?? (Self.containsRTLScript(text) ? "fa" : selectedModelId)
         copyToClipboard(text)
         history.insert(TranscriptItem(text: text, model: langTag), at: 0)
         if history.count > 12 {
