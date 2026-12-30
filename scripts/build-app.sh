@@ -46,6 +46,9 @@ swiftc \
 
 echo "==> Packaging $APP_BUNDLE..."
 cp "$ROOT_DIR/macos-app/Info.plist" "$CONTENTS_DIR/Info.plist"
+if [[ -f "$ROOT_DIR/macos-app/AppIcon.icns" ]]; then
+  cp "$ROOT_DIR/macos-app/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
 
 # Ad-hoc sign so macOS remembers Microphone / Accessibility permissions cleanly
 codesign --force --deep --sign - "$APP_BUNDLE"

@@ -302,14 +302,21 @@ struct CuteBlobFaceView: View {
 
     var body: some View {
         VStack(spacing: 4.5) {
-            // Eyes
-            HStack(spacing: 11) {
-                Capsule()
-                    .fill(ink)
-                    .frame(width: 5.5, height: isBlinking ? 1.8 : 7.5)
-                Capsule()
-                    .fill(ink)
-                    .frame(width: 5.5, height: isBlinking ? 1.8 : 7.5)
+            // Wide-open friendly eyes with tiny catchlights
+            HStack(spacing: 10) {
+                ForEach(0..<2, id: \.self) { _ in
+                    ZStack(alignment: .topLeading) {
+                        Ellipse()
+                            .fill(ink)
+                            .frame(width: 7, height: isBlinking ? 1.8 : 9.2)
+                        if !isBlinking {
+                            Circle()
+                                .fill(Color.white.opacity(0.85))
+                                .frame(width: 2.2, height: 2.2)
+                                .offset(x: 1.6, y: 1.7)
+                        }
+                    }
+                }
             }
             .animation(.easeInOut(duration: 0.09), value: isBlinking)
 

@@ -70,19 +70,19 @@ enum MenuBarBlobIcon {
                 ctx.setFillColor(NSColor.black.cgColor)
                 ctx.setStrokeColor(NSColor.black.cgColor)
 
-                // Sleepy-happy pill eyes matching the blob reference
-                drawPill(in: ctx, center: CGPoint(x: center.x - 2.7, y: center.y + 0.9), width: 2.4, height: 1.5)
-                drawPill(in: ctx, center: CGPoint(x: center.x + 2.7, y: center.y + 0.9), width: 2.4, height: 1.5)
+                // Cute wide-open round eyes
+                drawPill(in: ctx, center: CGPoint(x: center.x - 2.6, y: center.y + 1.0), width: 2.1, height: 2.6)
+                drawPill(in: ctx, center: CGPoint(x: center.x + 2.6, y: center.y + 1.0), width: 2.1, height: 2.6)
 
                 // Cute curved smile
                 let smile = CGMutablePath()
-                smile.move(to: CGPoint(x: center.x - 2.4, y: center.y - 1.3))
+                smile.move(to: CGPoint(x: center.x - 2.3, y: center.y - 1.5))
                 smile.addQuadCurve(
-                    to: CGPoint(x: center.x + 2.4, y: center.y - 1.3),
+                    to: CGPoint(x: center.x + 2.3, y: center.y - 1.5),
                     control: CGPoint(x: center.x, y: center.y - 3.6)
                 )
                 ctx.addPath(smile)
-                ctx.setLineWidth(1.35)
+                ctx.setLineWidth(1.3)
                 ctx.setLineCap(.round)
                 ctx.strokePath()
                 ctx.restoreGState()
