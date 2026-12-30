@@ -293,7 +293,7 @@ private struct ScallopedOrbView: View {
     }
 }
 
-private struct CuteBlobFaceView: View {
+struct CuteBlobFaceView: View {
     let level: CGFloat
     let isRecording: Bool
 
@@ -358,7 +358,7 @@ private struct SmileMouthShape: Shape {
     }
 }
 
-private struct ScallopedBadgeShape: InsettableShape {
+struct ScallopedBadgeShape: InsettableShape {
     var lobes: Int = 8
     var depth: CGFloat = 0.10
     var insetAmount: CGFloat = 0
