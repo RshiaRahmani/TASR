@@ -422,21 +422,11 @@ struct MenuBarView: View {
                 ProgressView()
                     .controlSize(.small)
                     .frame(width: 48)
-            } else if pack.active {
+            } else if pack.downloaded {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 14))
                     .foregroundStyle(Color(red: 0.0, green: 0.68, blue: 0.92))
-            } else if pack.downloaded {
-                Button("Use") {
-                    state.selectModel(pack.id)
-                }
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .background(.primary.opacity(0.09))
-                .clipShape(Capsule())
-                .buttonStyle(.plain)
+                    .help(pack.active ? "Active (auto-detected)" : "Included in auto-detection")
             } else {
                 Button {
                     state.downloadModel(pack.id)

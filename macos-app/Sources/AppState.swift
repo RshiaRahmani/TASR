@@ -77,15 +77,30 @@ final class AppState: ObservableObject {
         configureCallbacks()
     }
 
+    var downloadedCount: Int {
+        availableModels.filter(\.downloaded).count
+    }
+
     var activeModelDisplayName: String {
+        let count = downloadedCount
+        if count > 1 {
+            return "Auto (\(count))"
+        }
         if let pack = availableModels.first(where: { $0.id == selectedModelId }) {
             return pack.displayName
         }
-        return selectedModelId == "en-fa" ? "English · Persian" : selectedModelId.uppercased()
+        return "Auto"
     }
 
     var activeModelShortBadge: String {
-        selectedModelId.replacingOccurrences(of: "-", with: " · ").uppercased()
+        if let code = detectedLanguage?.lowercased(), !code.isEmpty {
+            return code.uppercased()
+        }
+        let count = downloadedCount
+        if count > 1 {
+            return "AUTO · \(count)"
+        }
+        return "AUTO"
     }
 
     var activeLanguageBadge: String {
@@ -354,6 +369,14 @@ final class AppState: ObservableObject {
                 downloadingModels.remove(model)
             }
             downloadError = event.message ?? "Download failed"
+        case "model_switched":
+            if let model = event.model, !model.isEmpty {
+                selectedModelId = model
+                liveCommitted = ""
+                livePartial = ""
+                liveTranslation = ""
+                client.listModels()
+            }
         case "language":
             if let code = event.code, !code.isEmpty {
                 detectedLanguage = code
