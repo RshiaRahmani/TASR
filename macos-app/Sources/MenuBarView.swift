@@ -105,7 +105,7 @@ struct MenuBarView: View {
             }
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("TASR")
+                Text("Mimiky")
                     .font(.system(size: 14.5, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
                 if let activeSubtitle = activeStatusSubtitle {

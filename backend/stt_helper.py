@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Persistent streaming STT helper for TASR macOS app.
+"""Persistent streaming STT helper for Mimiky macOS app.
 
 Communicates over stdin/stdout using line-delimited JSON (UTF-8).
 Automatically detects the spoken language across all downloaded TinyASR packs

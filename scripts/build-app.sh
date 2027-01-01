@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_NAME="TASR"
+APP_NAME="Mimiky"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -30,7 +30,7 @@ SWIFT_FILES=(
   "$ROOT_DIR/macos-app/Sources/MenuBarBlobIcon.swift"
   "$ROOT_DIR/macos-app/Sources/AppState.swift"
   "$ROOT_DIR/macos-app/Sources/MenuBarView.swift"
-  "$ROOT_DIR/macos-app/Sources/TASRApp.swift"
+  "$ROOT_DIR/macos-app/Sources/MimikyApp.swift"
 )
 
 swiftc \

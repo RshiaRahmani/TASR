@@ -1,7 +1,7 @@
 [project]
-name = "tasr-backend"
+name = "mimiky-backend"
 version = "0.1.0"
-description = "Persistent streaming STT helper using TinyASR for Persian macOS dictation"
+description = "Persistent streaming STT and live translation helper using TinyASR for Mimiky macOS app"
 requires-python = ">=3.12"
 dependencies = [
     "tinyasr==0.2.0",

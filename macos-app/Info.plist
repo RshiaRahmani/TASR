@@ -5,15 +5,15 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>TASR</string>
+    <string>Mimiky</string>
     <key>CFBundleIdentifier</key>
-    <string>com.local.tasr-persian-stt</string>
+    <string>com.local.mimiky</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>TASR</string>
+    <string>Mimiky</string>
     <key>CFBundleDisplayName</key>
-    <string>TASR Persian STT</string>
+    <string>Mimiky</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
@@ -27,7 +27,9 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>TASR needs microphone access to transcribe Persian speech locally using TinyASR.</string>
+    <string>Mimiky needs microphone access to transcribe speech locally using TinyASR.</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Mimiky needs system audio permission to capture and live-translate internal sound on your Mac.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
