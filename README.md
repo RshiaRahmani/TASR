@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.jpg" alt="Mimiky" width="100%" />
+</p>
+
 # Mimiky
 
 A lightweight, offline-first macOS menu bar dictation and live translation app powered by Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), featuring a native **SwiftUI Liquid Glass** floating HUD with an audio-reactive cute blob face.
