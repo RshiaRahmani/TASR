@@ -25,7 +25,17 @@ final class TinyASRClient {
             }
         }
 
-        // 2. Sibling of .app bundle (repo root)
+        // 2. Installed via DMG / curl / Homebrew: ~/Library/Application Support/Mimiky/backend
+        if let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            let base = appSupport.appendingPathComponent("Mimiky/backend")
+            let py = base.appendingPathComponent(".venv/bin/python")
+            let sc = base.appendingPathComponent("stt_helper.py")
+            if fm.isExecutableFile(atPath: py.path), fm.fileExists(atPath: sc.path) {
+                return (py, sc)
+            }
+        }
+
+        // 3. Sibling of .app bundle (repo root for local development)
         let bundleParent = Bundle.main.bundleURL.deletingLastPathComponent()
         let siblingCandidates = [
             bundleParent,
@@ -34,7 +44,7 @@ final class TinyASRClient {
         ]
         for base in siblingCandidates {
             let py = base.appendingPathComponent("backend/.venv/bin/python")
-            let sc = base.appendingPathComponent("backend/stt_helper.py")
+            let sc = base.appendingPathComponent("stt_helper.py")
             if fm.isExecutableFile(atPath: py.path), fm.fileExists(atPath: sc.path) {
                 return (py, sc)
             }

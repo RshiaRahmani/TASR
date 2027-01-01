@@ -61,12 +61,35 @@ flowchart LR
 - **macOS 26.0+** on Apple Silicon (`arm64`) for native SwiftUI Liquid Glass.
 - [`uv`](https://docs.astral.sh/uv/) and Swift compiler (`swiftc`).
 
-### Build & Run
+### Install
+
+#### Option 1: One-line `curl` installer (recommended)
+```bash
+curl -fsSL https://raw.githubusercontent.com/RshiaRahmani/Mimiky/main/scripts/install.sh | bash
+```
+
+#### Option 2: Homebrew Cask
+```bash
+brew install --cask https://raw.githubusercontent.com/RshiaRahmani/Mimiky/main/Casks/mimiky.rb
+```
+
+#### Option 3: Download DMG
+Grab the latest `Mimiky-*-arm64.dmg` from [GitHub Releases](https://github.com/RshiaRahmani/Mimiky/releases), drag **Mimiky.app** to **Applications**, then set up the backend (or run `./scripts/install.sh`).
+
+### Build from Source
 
 ```bash
 ./scripts/build-app.sh
 open build/Mimiky.app
 ```
+
+To build a distributable DMG release:
+```bash
+./scripts/build-dmg.sh
+```
+
+### Automatic Updates
+Mimiky automatically checks [GitHub Releases](https://github.com/RshiaRahmani/Mimiky/releases) on launch and every 6 hours, shows a native macOS notification and an in-menu banner when a newer version is available, and includes a manual **Check updates** button in the menu bar footer.
 
 On first launch:
 1. Grant **Microphone** permission when prompted.

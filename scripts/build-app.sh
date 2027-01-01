@@ -28,6 +28,7 @@ SWIFT_FILES=(
   "$ROOT_DIR/macos-app/Sources/TinyASRClient.swift"
   "$ROOT_DIR/macos-app/Sources/OverlayWindowController.swift"
   "$ROOT_DIR/macos-app/Sources/MenuBarBlobIcon.swift"
+  "$ROOT_DIR/macos-app/Sources/UpdateChecker.swift"
   "$ROOT_DIR/macos-app/Sources/AppState.swift"
   "$ROOT_DIR/macos-app/Sources/MenuBarView.swift"
   "$ROOT_DIR/macos-app/Sources/MimikyApp.swift"
@@ -41,6 +42,7 @@ swiftc \
   -framework AVFoundation \
   -framework Carbon \
   -framework ApplicationServices \
+  -framework UserNotifications \
   -o "$MACOS_DIR/$APP_NAME" \
   "${SWIFT_FILES[@]}"
 
@@ -49,6 +51,10 @@ cp "$ROOT_DIR/macos-app/Info.plist" "$CONTENTS_DIR/Info.plist"
 if [[ -f "$ROOT_DIR/macos-app/AppIcon.icns" ]]; then
   cp "$ROOT_DIR/macos-app/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi
+
+mkdir -p "$RESOURCES_DIR/backend"
+cp "$ROOT_DIR/backend/stt_helper.py" "$RESOURCES_DIR/backend/stt_helper.py"
+cp "$ROOT_DIR/backend/pyproject.toml" "$RESOURCES_DIR/backend/pyproject.toml"
 
 # Ad-hoc sign so macOS remembers Microphone / Accessibility permissions cleanly
 codesign --force --deep --sign - "$APP_BUNDLE"

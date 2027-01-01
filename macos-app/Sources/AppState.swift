@@ -48,6 +48,7 @@ final class AppState: ObservableObject {
     @Published var history: [TranscriptItem] = []
     @Published var hasAccessibilityPermission: Bool = false
 
+    let updater = UpdateChecker()
     private let client = TinyASRClient()
     private let recorder = AudioRecorder()
     private var overlay: OverlayWindowController?
@@ -152,9 +153,11 @@ final class AppState: ObservableObject {
         HotKeyManager.shared.registerTranslate(shortcut: selectedTranslateShortcut)
 
         startBackend()
+        updater.startAutomaticChecks()
     }
 
     func shutdown() {
+        updater.stop()
         recorder.stop()
         HotKeyManager.shared.unregisterEscape()
         HotKeyManager.shared.unregisterMain()

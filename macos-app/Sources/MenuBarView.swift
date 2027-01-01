@@ -3,9 +3,15 @@ import SwiftUI
 
 struct MenuBarView: View {
     @ObservedObject var state: AppState
+    @ObservedObject private var updater: UpdateChecker
     @State private var showLanguages = false
     @State private var searchQuery = ""
     @State private var copiedItemID: UUID? = nil
+
+    init(state: AppState) {
+        self.state = state
+        self._updater = ObservedObject(wrappedValue: state.updater)
+    }
 
     private var filteredModels: [LanguagePack] {
         state.availableModels.filter { $0.matches(query: searchQuery) }
@@ -77,6 +83,35 @@ struct MenuBarView: View {
             // Recent transcripts (clean borderless rows)
             if !state.history.isEmpty && !showLanguages {
                 recentSection
+            }
+
+            // Subtle update banner when a newer GitHub release is available
+            if let release = updater.availableRelease {
+                Button {
+                    updater.openRelease(release)
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Color(red: 0.0, green: 0.68, blue: 0.94))
+                        Text("Update \(release.tag_name) available")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text("Download")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.0, green: 0.62, blue: 0.94))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color(red: 0.0, green: 0.65, blue: 0.95).opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color(red: 0.0, green: 0.65, blue: 0.95).opacity(0.28), lineWidth: 0.75)
+                    )
+                }
+                .buttonStyle(.plain)
             }
 
             // Minimal footer
@@ -486,11 +521,33 @@ struct MenuBarView: View {
     }
 
     private var footerSection: some View {
-        HStack {
-            Text("Local · Offline")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
+        HStack(spacing: 8) {
+            Button {
+                if let release = updater.availableRelease {
+                    updater.openRelease(release)
+                } else {
+                    updater.checkForUpdates(manual: true)
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    if case .checking = updater.status {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Image(systemName: updaterIconName)
+                            .font(.system(size: 10))
+                    }
+                    Text(updaterLabel)
+                        .font(.system(size: 10.5, weight: .medium))
+                }
+                .foregroundStyle(updaterColor)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Check GitHub Releases for updates (automatic every 6h)")
+
             Spacer()
+
             Button {
                 state.shutdown()
                 NSApplication.shared.terminate(nil)
@@ -511,6 +568,34 @@ struct MenuBarView: View {
             .keyboardShortcut("q", modifiers: .command)
         }
         .padding(.top, 2)
+    }
+
+    private var updaterIconName: String {
+        switch updater.status {
+        case .upToDate: return "checkmark.circle"
+        case .updateAvailable: return "arrow.down.circle.fill"
+        case .error: return "exclamationmark.triangle"
+        default: return "arrow.triangle.2.circlepath"
+        }
+    }
+
+    private var updaterLabel: String {
+        switch updater.status {
+        case .checking: return "Checking…"
+        case .upToDate: return "Up to date"
+        case .updateAvailable(let rel): return "Get \(rel.tag_name)"
+        case .error: return "Check failed"
+        default: return "v\(updater.currentVersion) · Check updates"
+        }
+    }
+
+    private var updaterColor: Color {
+        switch updater.status {
+        case .upToDate: return .green
+        case .updateAvailable: return Color(red: 0.0, green: 0.65, blue: 0.95)
+        case .error: return .orange
+        default: return .secondary
+        }
     }
 
     private var cardDivider: some View {
